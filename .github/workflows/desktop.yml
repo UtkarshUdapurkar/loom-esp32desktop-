@@ -28,7 +28,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install PyInstaller
-        run: pip install --upgrade pip pyinstaller
+        run: python -m pip install pyinstaller
 
       - name: Build Windows EXE
         shell: pwsh
