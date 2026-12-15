@@ -14,15 +14,16 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Extract Desktop ZIP
+      - name: Extract Desktop ZIP (if present)
         shell: pwsh
         run: |
-          $zip = Get-ChildItem -Filter "*Desktop*.zip" -Recurse | Select-Object -First 1
-          if (-not $zip) {
-            Write-Error "Loom_Desktop_App.zip not found in repo!"
-            exit 1
+          $zip = Get-ChildItem -Filter "*.zip" -Recurse | Select-Object -First 1
+          if ($zip) {
+            Write-Host "Found ZIP: $($zip.FullName)"
+            Expand-Archive -Path $zip.FullName -DestinationPath "extracted_app" -Force
+          } else {
+            Write-Host "No ZIP file in repo; using files directly from repository."
           }
-          Expand-Archive -Path $zip.FullName -DestinationPath "extracted_app" -Force
 
       - name: Setup Python 3.11
         uses: actions/setup-python@v5
@@ -35,14 +36,18 @@ jobs:
       - name: Build Loom-Desktop.exe
         shell: pwsh
         run: |
-          $entry = Get-ChildItem -Path "extracted_app" -Filter "loom_desktop.py" -Recurse | Select-Object -First 1
+          $entry = Get-ChildItem -Filter "loom_desktop.py" -Recurse | Select-Object -First 1
           if (-not $entry) {
-            Write-Error "loom_desktop.py not found inside ZIP!"
+            Write-Error "loom_desktop.py not found in repo! Upload loom_desktop.py and loom_ui.html (or Loom_Desktop_App.zip)."
             exit 1
           }
-          $uiFile = Join-Path $entry.Directory.FullName "loom_ui.html"
+          $ui = Get-ChildItem -Filter "loom_ui.html" -Recurse | Select-Object -First 1
+          if (-not $ui) {
+            Write-Error "loom_ui.html not found in repo!"
+            exit 1
+          }
           pyinstaller --noconfirm --onefile --console --name "Loom-Desktop" `
-            --add-data "$uiFile;." `
+            --add-data "$($ui.FullName);." `
             $entry.FullName
 
       - name: Upload Loom-Desktop.exe Artifact
